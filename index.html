@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ウェイクアップタイマー">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<title>ウェイクアップタイマー</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+  :root { --fg:#37352f; --sub:#787774; --line:#e9e9e7; --bg:#fff; --soft:#f7f6f3; --red:#e03e3e; --blue:#2383e2; --green:#0f7b6c; --amber:#d9730d; --greenbg:#edf3ec; --amberbg:#fbf3db; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { touch-action:manipulation; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; color:var(--fg); background:var(--bg); font-size:16px; line-height:1.55; }
+  header { position:sticky; top:0; background:rgba(255,255,255,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; display:flex; align-items:center; gap:8px; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  button { font:inherit; color:inherit; background:none; border:1px solid var(--line); border-radius:8px; padding:8px 12px; cursor:pointer; }
+  button.primary { background:var(--fg); color:#fff; border-color:var(--fg); }
+  button:disabled { opacity:.4; }
+  .icon { border:none; font-size:20px; padding:6px 8px; }
+  main { padding:16px; padding-bottom:calc(env(safe-area-inset-bottom) + 40px); max-width:640px; margin:0 auto; }
+  .hidden { display:none !important; }
+  .hint { color:var(--sub); font-size:13px; line-height:1.6; }
+  input { font-size:16px !important; width:100%; font-family:inherit; border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fff; color:inherit; }
+  .err { color:var(--red); font-size:13px; margin-top:8px; }
+  h2 { font-size:15px; margin:26px 0 10px; display:flex; align-items:center; gap:8px; }
+  h2 .sp { flex:1; }
+  h2 button { border:none; padding:0; color:var(--blue); font-size:13px; font-weight:normal; }
+
+  .today { background:var(--soft); border-radius:14px; padding:16px; text-align:center; }
+  .today .big { font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+  .today .big small { font-size:16px; font-weight:normal; color:var(--sub); margin-left:4px; }
+  .summary { display:flex; gap:8px; margin-top:10px; }
+  .summary div { flex:1; background:var(--soft); border-radius:12px; padding:10px 12px; }
+  .summary b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .summary small { color:var(--sub); font-size:12px; }
+
+  .chart { display:flex; align-items:flex-end; gap:4px; height:120px; border-bottom:1px solid var(--line); padding-top:8px; }
+  .chart .col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:2px; }
+  .chart .bar { width:100%; max-width:22px; background:var(--fg); border-radius:4px 4px 0 0; min-height:2px; }
+  .chart .bar.gym { background:var(--green); }
+  .chart .bar.none { background:transparent; border:1px dashed var(--line); height:10px; }
+  .chart .v { font-size:10px; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .axis { display:flex; gap:4px; }
+  .axis span { flex:1; text-align:center; font-size:10px; color:var(--sub); }
+  .legend { font-size:12px; color:var(--sub); margin-top:6px; display:flex; gap:12px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+
+  .row { display:flex; align-items:center; gap:10px; padding:10px 2px; border-bottom:1px solid var(--line); }
+  .row .d { width:86px; font-size:14px; color:var(--sub); }
+  .row .t { font-size:17px; font-variant-numeric:tabular-nums; width:52px; }
+  .row .m { flex:1; font-size:14px; }
+  .row .m b { font-variant-numeric:tabular-nums; }
+  .badge { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:var(--soft); color:var(--sub); margin-left:6px; }
+  .badge.gym { background:var(--greenbg); color:var(--green); }
+  .badge.manual { background:var(--amberbg); color:var(--amber); }
+  .row button { border:none; color:var(--sub); padding:4px 6px; font-size:13px; }
+  .addrow { display:flex; gap:8px; margin-top:10px; }
+  .addrow input { flex:1; }
+
+  dialog { border:none; border-radius:14px; padding:18px; width:min(92vw,460px); box-shadow:0 10px 40px rgba(0,0,0,.2); }
+  dialog::backdrop { background:rgba(0,0,0,.3); }
+  .keybox { font-family:ui-monospace,Menlo,monospace; font-size:13px; background:var(--soft); border-radius:8px; padding:10px; word-break:break-all; margin:6px 0; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translateX(-50%); background:var(--fg); color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; z-index:20; max-width:90vw; }
+  .login { max-width:360px; margin:60px auto; padding:0 16px; }
+  .login input { margin-top:10px; }
+  .login button { width:100%; margin-top:14px; }
+</style>
+</head>
+<body>
+<div id="login" class="login hidden">
+  <h1 style="font-size:22px">ウェイクアップタイマー</h1>
+  <p class="hint">5:30にライトがついてから、体を起こすまでの時間を記録します。</p>
+  <form id="loginForm">
+    <input id="lEmail" type="email" placeholder="メール" autocomplete="username" required>
+    <input id="lPass" type="password" placeholder="パスワード" autocomplete="current-password" required>
+    <button id="lBtn" class="primary" type="submit">ログイン</button>
+    <div id="lMsg" class="err"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>ウェイクアップタイマー</h1>
+    <button class="icon" id="reload" aria-label="読み直す">↻</button>
+    <button class="icon" id="openSet" aria-label="設定">⚙︎</button>
+  </header>
+  <main>
+    <div id="todayBox" class="today"></div>
+    <div id="summary" class="summary"></div>
+
+    <h2>この2週間<span class="sp"></span></h2>
+    <div id="chart" class="chart"></div>
+    <div id="axis" class="axis"></div>
+    <div class="legend"><span><i style="background:var(--green)"></i>ジムの日（水・日）</span><span><i style="background:var(--fg)"></i>読書・勉強の日</span></div>
+
+    <h2>記録<span class="sp"></span><button id="toggleAdd">手で入れる</button></h2>
+    <div id="addBox" class="addrow hidden">
+      <input id="addAt" type="datetime-local">
+      <button class="primary" id="addBtn">入れる</button>
+    </div>
+    <div id="list"></div>
+    <p class="hint" style="margin-top:16px">1日に何回か記録があるときは、いちばん早い時刻をその日の起き上がりにします。</p>
+  </main>
+</div>
+
+<dialog id="setDlg">
+  <h2 style="margin-top:0">設定</h2>
+  <div class="hint">Apple Watchのショートカット「起きた」で使います。人に見せないでください。</div>
+  <div><b style="font-size:14px">送り先のURL</b><div class="keybox" id="fnUrl"></div><button id="copyUrl">URLをコピー</button></div>
+  <div style="margin-top:12px"><b style="font-size:14px">合言葉（ヘッダー x-wakeup-key に入れる）</b><div class="keybox" id="keyBox">…</div>
+    <div class="btns"><button id="copyKey">合言葉をコピー</button><button id="rotKey">作り直す</button></div>
+    <div class="hint">作り直すと、ショートカットに入れた古い合言葉は使えなくなります。</div>
+  </div>
+  <div class="btns" style="margin-top:18px"><button id="logout">ログアウト</button><span style="flex:1"></span><button class="primary" id="closeSet">閉じる</button></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL = "https://oqtyorwlrnrcyjxiassg.supabase.co";
+const FN = SB_URL + "/functions/v1/wakeup";
+const sb = supabase.createClient(SB_URL, "sb_publishable_5KRsDfHG07lsUL7uUr6zpQ_2ehucxbJ");
+const $ = id => document.getElementById(id);
+const WD = ["日","月","火","水","木","金","土"];
+let items = [], light = "05:30";
+
+function toast(msg, ms = 2500) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms);
+}
+async function api(action, extra = {}) {
+  const { data } = await sb.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) { showLogin(); throw new Error("ログインしてください"); }
+  const r = await fetch(FN, { method:"POST", headers:{ "Content-Type":"application/json", Authorization:"Bearer " + token }, body: JSON.stringify({ action, ...extra }) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin(); throw new Error(d.error || "ログインしてください"); }
+  if (!r.ok || d.error) throw new Error(d.error || "うまくいきませんでした");
+  return d;
+}
+
+// 日本時間で扱う
+const jst = iso => new Date(new Date(iso).getTime() + 9 * 3600e3);
+const dayKey = iso => jst(iso).toISOString().slice(0, 10);
+const hm = iso => { const d = jst(iso); return d.getUTCHours() + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+const lightMin = () => { const [h, m] = light.split(":").map(Number); return h * 60 + m; };
+const minutesOf = iso => { const d = jst(iso); return Math.round(d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60 - lightMin()); };
+const todayKey = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const keyAdd = (k, n) => { const t = new Date(k + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const wd = k => new Date(k + "T00:00:00Z").getUTCDay();
+const isGym = k => [0, 3].includes(wd(k));
+const label = k => `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}（${WD[wd(k)]}）`;
+
+// 日ごとのいちばん早い記録
+function byDay() {
+  const m = new Map();
+  for (const it of items) {
+    const k = dayKey(it.woke_at);
+    if (!m.has(k) || new Date(it.woke_at) < new Date(m.get(k).woke_at)) m.set(k, it);
+  }
+  return m;
+}
+const minText = n => n < 0 ? `ライトの${-n}分前` : `ライトから<b>${n}</b>分`;
+
+function render() {
+  const days = byDay();
+  const tk = todayKey(), t = days.get(tk);
+  $("todayBox").innerHTML = t
+    ? `<div class="hint">今日（${label(tk)}）</div><div class="big">${minutesOf(t.woke_at)}<small>分</small></div><div class="hint">${hm(t.woke_at)}に起き上がり・ライトは${light}</div>`
+    : `<div class="hint">今日（${label(tk)}）</div><div class="big" style="font-size:22px;padding:8px 0">まだ記録がありません</div><div class="hint">起き上がったら、Apple Watchで「起きた」を押してください</div>`;
+
+  const recent = n => [...Array(n)].map((_, i) => days.get(keyAdd(tk, -i))).filter(Boolean).map(x => minutesOf(x.woke_at)).filter(x => x >= 0 && x < 180);
+  const w = recent(7), w2 = [...Array(7)].map((_, i) => days.get(keyAdd(tk, -7 - i))).filter(Boolean).map(x => minutesOf(x.woke_at)).filter(x => x >= 0 && x < 180);
+  const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null;
+  const a1 = avg(w), a2 = avg(w2);
+  const diff = a1 !== null && a2 !== null ? (a1 - a2 === 0 ? "先週と同じ" : `先週より${Math.abs(a1 - a2)}分${a1 < a2 ? "早い" : "遅い"}`) : "先週の記録なし";
+  $("summary").innerHTML =
+    `<div><small>この7日の平均</small><b>${a1 ?? "–"}<small> 分</small></b><small>${diff}</small></div>` +
+    `<div><small>この7日の最短</small><b>${w.length ? Math.min(...w) : "–"}<small> 分</small></b><small>${w.length}日記録</small></div>`;
+
+  const ks = [...Array(14)].map((_, i) => keyAdd(tk, -13 + i));
+  const vals = ks.map(k => days.get(k) ? Math.max(0, minutesOf(days.get(k).woke_at)) : null);
+  const max = Math.max(10, ...vals.filter(v => v !== null).map(v => Math.min(v, 120)));
+  $("chart").innerHTML = ks.map((k, i) => {
+    const v = vals[i];
+    if (v === null) return `<div class="col"><div class="bar none"></div></div>`;
+    return `<div class="col"><span class="v">${v}</span><div class="bar ${isGym(k) ? "gym" : ""}" style="height:${Math.max(2, Math.min(v, 120) / max * 92)}%"></div></div>`;
+  }).join("");
+  $("axis").innerHTML = ks.map(k => `<span>${Number(k.slice(8))}<br>${WD[wd(k)]}</span>`).join("");
+
+  const keys = [...days.keys()].sort().reverse();
+  $("list").innerHTML = keys.length ? keys.map(k => {
+    const it = days.get(k), n = minutesOf(it.woke_at);
+    return `<div class="row"><span class="d">${label(k)}</span><span class="t">${hm(it.woke_at)}</span>
+      <span class="m">${minText(n)}${isGym(k) ? '<span class="badge gym">ジム</span>' : ""}${it.source === "manual" ? '<span class="badge manual">手入力</span>' : ""}</span>
+      <button data-del="${it.id}">消す</button></div>`;
+  }).join("") : `<p class="hint">まだ記録がありません。</p>`;
+}
+
+async function load() {
+  try { const d = await api("list"); items = d.items; light = d.light || "05:30"; render(); }
+  catch (e) { toast(e.message, 4000); }
+}
+
+$("list").onclick = async e => {
+  const id = e.target.dataset?.del; if (!id) return;
+  const it = items.find(x => String(x.id) === id);
+  if (!confirm(`${label(dayKey(it.woke_at))} ${hm(it.woke_at)} の記録を消しますか？`)) return;
+  try { await api("remove", { id:Number(id) }); items = items.filter(x => String(x.id) !== id); render(); toast("消しました"); }
+  catch (er) { toast(er.message, 4000); }
+};
+$("toggleAdd").onclick = () => {
+  $("addBox").classList.toggle("hidden");
+  if (!$("addAt").value) $("addAt").value = todayKey() + "T" + light;
+};
+$("addBtn").onclick = async () => {
+  const v = $("addAt").value; if (!v) return toast("時刻を入れてください");
+  $("addBtn").disabled = true;
+  try { await api("add", { at: v + ":00+09:00" }); $("addBox").classList.add("hidden"); $("addAt").value = ""; await load(); toast("入れました"); }
+  catch (e) { toast(e.message, 4000); }
+  $("addBtn").disabled = false;
+};
+$("reload").onclick = load;
+
+// 設定
+$("fnUrl").textContent = FN;
+$("openSet").onclick = async () => {
+  $("setDlg").showModal(); $("keyBox").textContent = "…";
+  try { $("keyBox").textContent = (await api("key")).key; } catch (e) { $("keyBox").textContent = e.message; }
+};
+$("closeSet").onclick = () => $("setDlg").close();
+const copy = async (s, msg) => { try { await navigator.clipboard.writeText(s); toast(msg); } catch { toast("コピーできませんでした。長押しで選んでください"); } };
+$("copyUrl").onclick = () => copy(FN, "URLをコピーしました");
+$("copyKey").onclick = () => copy($("keyBox").textContent, "合言葉をコピーしました");
+$("rotKey").onclick = async () => {
+  if (!confirm("合言葉を作り直しますか？ショートカットにも新しい合言葉を入れ直す必要があります")) return;
+  try { $("keyBox").textContent = (await api("rotate")).key; toast("作り直しました"); } catch (e) { toast(e.message, 4000); }
+};
+$("logout").onclick = async () => { await sb.auth.signOut(); $("setDlg").close(); showLogin(); };
+
+// 起動・ログイン
+function showLogin() { $("app").classList.add("hidden"); $("login").classList.remove("hidden"); }
+async function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); render(); await load(); }
+$("loginForm").onsubmit = async e => {
+  e.preventDefault(); $("lMsg").textContent = ""; $("lBtn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email:$("lEmail").value.trim(), password:$("lPass").value });
+  $("lBtn").disabled = false;
+  if (error) { $("lMsg").textContent = /invalid/i.test(error.message) ? "メールかパスワードが違います" : "ログインできませんでした: " + error.message; return; }
+  $("lPass").value = ""; showApp();
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").classList.contains("hidden")) load(); });
+sb.auth.getSession().then(({ data }) => data.session ? showApp() : showLogin());
+</script>
+</body>
+</html>
