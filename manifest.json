@@ -1,6 +1,6 @@
 {
-  "name": "ウェイクアップタイマー",
-  "short_name": "ウェイクアップ",
+  "name": "Wakelap",
+  "short_name": "Wakelap",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
