@@ -10,3 +10,6 @@
 - 表: `wu_wakeups`（起き上がった時刻）/ `wu_config`（合言葉 shortcut_key、ライトの時刻 light_time = 05:30）
 - 1日に何回か記録があるときは、いちばん早い時刻をその日の分にする
 - 使うシークレット: ALLOWED_EMAIL（ほかのアプリと共通）
+
+## 動き
+全アプリ共通の動き（https://quruquruyuki.github.io/motion/）を読み込んでいます。ボタンの押し心地、読み込み中の文字、一覧の出方などが自動でつきます。止めたいときは `<html data-motion="off">`。
